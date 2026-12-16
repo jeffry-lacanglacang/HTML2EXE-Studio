@@ -1,0 +1,1412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>HTML2EXE Studio — Windows 10+ App & Installer Packager</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      color-scheme: dark;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+    }
+    html, body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #0b0f17;
+      color: #e2e8f0;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+    }
+    code, pre, textarea.code-font {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    .safe-pad {
+      padding-top: max(0.75rem, var(--safe-top));
+      padding-bottom: max(1rem, var(--safe-bottom));
+      padding-left: max(0.75rem, var(--safe-left));
+      padding-right: max(0.75rem, var(--safe-right));
+    }
+    input, select, textarea {
+      font-size: 16px !important;
+    }
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+    .win-window-shadow {
+      box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.08);
+    }
+    .tap-target {
+      min-height: 44px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#0b0f17] text-slate-200 selection:bg-sky-500/30 selection:text-sky-200">
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-[#0b0f17]/90 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/20 shrink-0">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-white truncate">HTML2EXE Studio</h1>
+            <span id="versionTrigger" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/25 select-none cursor-default">Win 10+</span>
+          </div>
+          <p class="text-xs text-slate-400 truncate">Convert HTML apps into installable Windows 10 &amp; 11 .exe packages</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button type="button" id="btnLoadSample" class="tap-target px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition flex items-center gap-1.5">
+          <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+          <span>Sample HTML</span>
+        </button>
+        <button type="button" id="btnHeaderExport" class="tap-target px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950 shadow-lg shadow-sky-500/20 transition flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>Export .ZIP Kit</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+    <!-- Left Column: Configuration & Input -->
+    <section class="lg:col-span-5 flex flex-col gap-4">
+
+      <!-- Left Panel Tabs -->
+      <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-900 border border-slate-800">
+        <button type="button" data-left-tab="source" class="left-tab-btn tap-target rounded-lg text-xs sm:text-sm font-medium py-2 px-2 transition bg-slate-800 text-white shadow">1. HTML Source</button>
+        <button type="button" data-left-tab="config" class="left-tab-btn tap-target rounded-lg text-xs sm:text-sm font-medium py-2 px-2 transition text-slate-400 hover:text-slate-200">2. App &amp; Icon</button>
+        <button type="button" data-left-tab="engine" class="left-tab-btn tap-target rounded-lg text-xs sm:text-sm font-medium py-2 px-2 transition text-slate-400 hover:text-slate-200">3. EXE Engine</button>
+      </div>
+
+      <!-- Tab 1: HTML Source -->
+      <div id="leftTabSource" class="left-tab-panel bg-slate-900/70 border border-slate-800 rounded-2xl p-4 flex flex-col gap-4">
+        <div>
+          <label class="block text-sm font-semibold text-white mb-1.5">Upload HTML File</label>
+          <div id="dropZone" class="border-2 border-dashed border-slate-700 hover:border-sky-500/70 rounded-xl p-5 text-center transition cursor-pointer bg-slate-950/50">
+            <input type="file" id="htmlFileInput" accept=".html,.htm,text/html" class="hidden" />
+            <svg class="w-8 h-8 mx-auto text-sky-400 mb-2" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+            </svg>
+            <p class="text-sm font-medium text-slate-200">Drop your <span class="text-sky-400">.html</span> file here or tap to browse</p>
+            <p class="text-xs text-slate-400 mt-1">Single-file HTML5 apps (inline CSS/JS) work best offline</p>
+          </div>
+        </div>
+
+        <!-- File Status Pill -->
+        <div id="sourceStats" class="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-slate-950/70 border border-slate-800 text-xs">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+            <span id="sourceFilename" class="font-medium text-slate-200 truncate">sample-app.html</span>
+          </div>
+          <div class="flex items-center gap-3 text-slate-400 shrink-0">
+            <span id="sourceSize">0 KB</span>
+            <span id="sourceOfflineBadge" class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">Self-Contained</span>
+          </div>
+        </div>
+
+        <!-- HTML Code Editor -->
+        <div class="flex flex-col gap-1.5">
+          <div class="flex items-center justify-between">
+            <label for="htmlEditor" class="text-sm font-semibold text-white">HTML Source Code</label>
+            <button type="button" id="btnApplyHtml" class="text-xs font-medium px-2.5 py-1.5 rounded-lg bg-sky-500/15 text-sky-300 hover:bg-sky-500/25 border border-sky-500/30 transition">Update Preview</button>
+          </div>
+          <textarea id="htmlEditor" rows="11" spellcheck="false" class="code-font w-full rounded-xl bg-slate-950 border border-slate-800 focus:border-sky-500 focus:outline-none p-3 text-slate-200 leading-relaxed resize-y" placeholder="Paste or upload your HTML code here..."></textarea>
+        </div>
+      </div>
+
+      <!-- Tab 2: App & Icon Config -->
+      <div id="leftTabConfig" class="left-tab-panel hidden bg-slate-900/70 border border-slate-800 rounded-2xl p-4 flex flex-col gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="cfgAppName" class="block text-xs font-medium text-slate-300 mb-1">Application Name</label>
+            <input id="cfgAppName" type="text" value="My HTML App" class="w-full rounded-xl bg-slate-950 border border-slate-800 focus:border-sky-500 focus:outline-none px-3 py-2.5 text-slate-100" />
+          </div>
+          <div>
+            <label for="cfgExeName" class="block text-xs font-medium text-slate-300 mb-1">Executable (.exe) Name</label>
+            <input id="cfgExeName" type="text" value="MyHtmlApp" class="w-full rounded-xl bg-slate-950 border border-slate-800 focus:border-sky-500 focus:outline-none px-3 py-2.5 text-slate-100" />
+          </div>
+          <div>
+            <label for="cfgVersion" class="block text-xs font-medium text-slate-300 mb-1">Version</label>
+            <input id="cfgVersion" type="text" value="1.0.0" class="w-full rounded-xl bg-slate-950 border border-slate-800 focus:border-sky-500 focus:outline-none px-3 py-2.5 text-slate-100" />
+          </div>
+          <div>
+            <label for="cfgPublisher" class="block text-xs font-medium text-slate-300 mb-1">Publisher / Author</label>
+            <input id="cfgPublisher" type="text" value="Independent Developer" class="w-full rounded-xl bg-slate-950 border border-slate-800 focus:border-sky-500 focus:outline-none px-3 py-2.5 text-slate-100" />
+          </div>
+        </div>
+
+        <div>
+          <label for="cfgDescription" class="block text-xs font-medium text-slate-300 mb-1">Installer Description</label>
+          <input id="cfgDescription" type="text" value="Desktop application packaged for Windows 10 and Windows 11." class="w-full rounded-xl bg-slate-950 border border-slate-800 focus:border-sky-500 focus:outline-none px-3 py-2.5 text-slate-100" />
+        </div>
+
+        <!-- Window Settings -->
+        <div class="border-t border-slate-800 pt-3">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2.5">Window &amp; Display</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label for="cfgWindowMode" class="block text-xs font-medium text-slate-300 mb-1">Launch Mode</label>
+              <select id="cfgWindowMode" class="w-full rounded-xl bg-slate-950 border border-slate-800 focus:border-sky-500 focus:outline-none px-3 py-2.5 text-slate-100">
+                <option value="windowed">Standard Window</option>
+                <option value="maximized">Maximized</option>
+                <option value="kiosk">Fullscreen / Kiosk</option>
+              </select>
+            </div>
+            <div>
+              <label for="cfgWidth" class="block text-xs font-medium text-slate-300 mb-1">Width (px)</label>
+              <input id="cfgWidth" type="number" min="320" max="3840" value="1080" class="w-full rounded-xl bg-slate-950 border border-slate-800 focus:border-sky-500 focus:outline-none px-3 py-2.5 text-slate-100" />
+            </div>
+            <div>
+              <label for="cfgHeight" class="block text-xs font-medium text-slate-300 mb-1">Height (px)</label>
+              <input id="cfgHeight" type="number" min="240" max="2160" value="720" class="w-full rounded-xl bg-slate-950 border border-slate-800 focus:border-sky-500 focus:outline-none px-3 py-2.5 text-slate-100" />
+            </div>
+          </div>
+        </div>
+
+        <!-- App Icon Studio -->
+        <div class="border-t border-slate-800 pt-3">
+          <div class="flex items-center justify-between mb-2.5">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Windows .ICO Icon Generator</h3>
+            <label class="text-xs font-medium text-sky-400 hover:text-sky-300 cursor-pointer">
+              Upload PNG/SVG
+              <input type="file" id="iconFileInput" accept="image/png,image/jpeg,image/svg+xml,image/x-icon" class="hidden" />
+            </label>
+          </div>
+          <div class="flex items-center gap-4 bg-slate-950/70 border border-slate-800 rounded-xl p-3">
+            <canvas id="iconCanvas" width="256" height="256" class="w-16 h-16 rounded-xl border border-slate-700 shrink-0 bg-slate-900"></canvas>
+            <div class="flex-1 grid grid-cols-2 gap-2.5">
+              <div>
+                <label for="cfgIconText" class="block text-[11px] text-slate-400 mb-1">Monogram / Emoji</label>
+                <input id="cfgIconText" type="text" maxlength="3" value="H5" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-slate-100" />
+              </div>
+              <div>
+                <label for="cfgIconColor" class="block text-[11px] text-slate-400 mb-1">Accent Color</label>
+                <div class="flex items-center gap-2">
+                  <input id="cfgIconColor" type="color" value="#0ea5e9" class="h-10 w-12 rounded cursor-pointer bg-transparent border-0" />
+                  <button type="button" id="btnResetIcon" class="text-xs text-slate-400 hover:text-white underline">Reset</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Installer Checkboxes -->
+        <div class="border-t border-slate-800 pt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+          <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-950/60 border border-slate-800 cursor-pointer">
+            <input id="optDesktopShortcut" type="checkbox" checked class="w-4 h-4 accent-sky-500 rounded" />
+            <span>Create Desktop Shortcut</span>
+          </label>
+          <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-950/60 border border-slate-800 cursor-pointer">
+            <input id="optStartMenu" type="checkbox" checked class="w-4 h-4 accent-sky-500 rounded" />
+            <span>Add Start Menu Entry</span>
+          </label>
+          <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-950/60 border border-slate-800 cursor-pointer">
+            <input id="optUninstaller" type="checkbox" checked class="w-4 h-4 accent-sky-500 rounded" />
+            <span>Register Windows Uninstaller</span>
+          </label>
+          <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-950/60 border border-slate-800 cursor-pointer">
+            <input id="optHighDpi" type="checkbox" checked class="w-4 h-4 accent-sky-500 rounded" />
+            <span>Win 10/11 High-DPI Manifest</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Tab 3: EXE Engine -->
+      <div id="leftTabEngine" class="left-tab-panel hidden bg-slate-900/70 border border-slate-800 rounded-2xl p-4 flex flex-col gap-3">
+        <div>
+          <h3 class="text-sm font-semibold text-white">Choose Windows .EXE Packaging Engine</h3>
+          <p class="text-xs text-slate-400 mt-0.5">All engines target Windows 10 (1809+) and Windows 11 (x64 / ARM64).</p>
+        </div>
+
+        <div class="flex flex-col gap-2.5" id="engineSelector">
+          <label class="engine-card flex items-start gap-3 p-3.5 rounded-xl border border-sky-500 bg-sky-500/10 cursor-pointer transition">
+            <input type="radio" name="engine" value="native" checked class="mt-1 accent-sky-500" />
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-sm font-semibold text-white">Native Windows 10+ Wrapper</span>
+                <span class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Zero SDKs Needed</span>
+              </div>
+              <p class="text-xs text-slate-300 mt-1">Uses built-in Windows .NET compiler (<code class="text-sky-300">csc.exe</code>) + Edge App/WebView2 host + Inno Setup script. Compiles a real <code class="text-sky-300">.exe</code> &amp; installer on any Windows 10/11 PC.</p>
+            </div>
+          </label>
+
+          <label class="engine-card flex items-start gap-3 p-3.5 rounded-xl border border-slate-800 bg-slate-950/50 hover:border-slate-700 cursor-pointer transition">
+            <input type="radio" name="engine" value="electron" class="mt-1 accent-sky-500" />
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-sm font-semibold text-white">Electron + NSIS Setup.exe</span>
+                <span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">Full Chromium</span>
+              </div>
+              <p class="text-xs text-slate-400 mt-1">Generates <code class="text-sky-300">package.json</code>, <code class="text-sky-300">main.js</code>, and <code class="text-sky-300">electron-builder</code> config to build a standalone NSIS <code class="text-sky-300">Setup.exe</code>.</p>
+            </div>
+          </label>
+
+          <label class="engine-card flex items-start gap-3 p-3.5 rounded-xl border border-slate-800 bg-slate-950/50 hover:border-slate-700 cursor-pointer transition">
+            <input type="radio" name="engine" value="tauri" class="mt-1 accent-sky-500" />
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-sm font-semibold text-white">Tauri v2 (WebView2 + Rust)</span>
+                <span class="text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">~4 MB Installer</span>
+              </div>
+              <p class="text-xs text-slate-400 mt-1">Ultra-lightweight Windows 10/11 NSIS <code class="text-sky-300">.exe</code> installer powered by system WebView2.</p>
+            </div>
+          </label>
+        </div>
+
+        <div class="border-t border-slate-800 pt-3">
+          <label class="flex items-start gap-3 p-3 rounded-xl bg-slate-950/70 border border-slate-800 cursor-pointer">
+            <input id="optGithubActions" type="checkbox" checked class="mt-0.5 w-4 h-4 accent-sky-500 rounded" />
+            <div>
+              <span class="text-xs font-semibold text-white block">Include GitHub Actions Cloud Builder</span>
+              <span class="text-xs text-slate-400">Adds <code class="text-sky-300">.github/workflows/build-windows-exe.yml</code> so GitHub compiles your Windows <code class="text-sky-300">.exe</code> installer automatically in the cloud.</span>
+            </div>
+          </label>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- Right Column: Live Preview, Package Files & Export -->
+    <section class="lg:col-span-7 flex flex-col gap-4">
+
+      <!-- Right Panel Tabs -->
+      <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-900 border border-slate-800">
+        <button type="button" data-right-tab="preview" class="right-tab-btn tap-target rounded-lg text-xs sm:text-sm font-medium py-2 px-2 transition bg-slate-800 text-white shadow">Win 10/11 Preview</button>
+        <button type="button" data-right-tab="files" class="right-tab-btn tap-target rounded-lg text-xs sm:text-sm font-medium py-2 px-2 transition text-slate-400 hover:text-slate-200">Package Files</button>
+        <button type="button" data-right-tab="export" class="right-tab-btn tap-target rounded-lg text-xs sm:text-sm font-medium py-2 px-2 transition text-slate-400 hover:text-slate-200">Build &amp; Download</button>
+      </div>
+
+      <!-- Right Tab 1: Windows Preview -->
+      <div id="rightTabPreview" class="right-tab-panel bg-slate-900/70 border border-slate-800 rounded-2xl p-4 flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <button type="button" id="btnPreviewApp" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/30">App Window</button>
+            <button type="button" id="btnPreviewInstaller" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 hover:text-white border border-slate-700">Setup Wizard</button>
+          </div>
+          <span id="previewDimsLabel" class="text-xs text-slate-400">1080 × 720 · Standard Window</span>
+        </div>
+
+        <!-- Simulated Windows 11/10 Desktop Frame -->
+        <div class="rounded-xl p-3 sm:p-5 bg-gradient-to-br from-[#0f172a] via-[#172554] to-[#0f172a] border border-slate-800 min-h-[420px] flex items-center justify-center">
+
+          <!-- App Window View -->
+          <div id="winAppFrame" class="w-full max-w-2xl rounded-xl overflow-hidden bg-slate-950 win-window-shadow flex flex-col">
+            <!-- Windows Title Bar -->
+            <div class="h-9 bg-[#18181b] border-b border-white/10 px-3 flex items-center justify-between select-none">
+              <div class="flex items-center gap-2 min-w-0">
+                <img id="previewTitleIcon" alt="App Icon" class="w-4 h-4 rounded-sm object-cover shrink-0" />
+                <span id="previewTitleText" class="text-xs font-medium text-slate-200 truncate">My HTML App</span>
+              </div>
+              <div class="flex items-center gap-3 text-slate-400 text-xs">
+                <span title="Minimize">—</span>
+                <span title="Maximize">□</span>
+                <span title="Close" class="text-slate-300">✕</span>
+              </div>
+            </div>
+            <!-- Live HTML Iframe -->
+            <iframe id="previewIframe" title="HTML App Preview" sandbox="allow-scripts allow-forms allow-modals" class="w-full h-[360px] bg-white border-0"></iframe>
+          </div>
+
+          <!-- Installer Wizard View -->
+          <div id="winInstallerFrame" class="hidden w-full max-w-md rounded-xl overflow-hidden bg-[#f3f3f3] text-slate-900 win-window-shadow flex flex-col">
+            <div class="h-9 bg-white border-b border-slate-200 px-3 flex items-center justify-between select-none">
+              <span id="wizTitleBar" class="text-xs font-medium text-slate-700">Setup - My HTML App</span>
+              <span class="text-xs text-slate-500">✕</span>
+            </div>
+            <div class="p-5 flex gap-4 items-start bg-white border-b border-slate-200">
+              <img id="wizIcon" alt="Installer Icon" class="w-12 h-12 rounded-lg border border-slate-200 shrink-0" />
+              <div class="min-w-0">
+                <h4 id="wizHeading" class="text-sm font-bold text-slate-900">Install My HTML App v1.0.0</h4>
+                <p id="wizDesc" class="text-xs text-slate-600 mt-1">Desktop application packaged for Windows 10 and Windows 11.</p>
+                <div class="mt-3 text-[11px] text-slate-500 space-y-1">
+                  <div>Publisher: <span id="wizPublisher" class="font-medium text-slate-700">Independent Developer</span></div>
+                  <div>Destination: <code class="bg-slate-100 px-1 py-0.5 rounded text-slate-700" id="wizPath">C:\Program Files\MyHtmlApp\</code></div>
+                </div>
+              </div>
+            </div>
+            <div class="p-4 bg-[#f8fafc] space-y-2 text-xs text-slate-700">
+              <div class="flex items-center gap-2"><span class="text-emerald-600 font-bold">✓</span> Windows 10 (1809+) &amp; Windows 11 compatible</div>
+              <div id="wizShortcutLine" class="flex items-center gap-2"><span class="text-emerald-600 font-bold">✓</span> Create Desktop &amp; Start Menu shortcuts</div>
+              <div id="wizUninstallLine" class="flex items-center gap-2"><span class="text-emerald-600 font-bold">✓</span> Register in Windows Installed Apps</div>
+            </div>
+            <div class="px-4 py-3 bg-[#f3f3f3] border-t border-slate-200 flex justify-end gap-2">
+              <span class="px-4 py-1.5 rounded bg-sky-600 text-white text-xs font-semibold">Install &gt;</span>
+              <span class="px-3 py-1.5 rounded bg-white border border-slate-300 text-slate-700 text-xs">Cancel</span>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Right Tab 2: Package Files -->
+      <div id="rightTabFiles" class="right-tab-panel hidden bg-slate-900/70 border border-slate-800 rounded-2xl p-4 flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div id="fileTabsList" class="flex flex-wrap gap-1.5"></div>
+          <button type="button" id="btnCopyActiveFile" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">Copy File</button>
+        </div>
+        <pre id="activeFileCode" class="code-font w-full h-[390px] overflow-auto rounded-xl bg-slate-950 border border-slate-800 p-3.5 text-xs text-slate-200 leading-relaxed"></pre>
+      </div>
+
+      <!-- Right Tab 3: Build & Download -->
+      <div id="rightTabExport" class="right-tab-panel hidden bg-slate-900/70 border border-slate-800 rounded-2xl p-4 flex flex-col gap-4">
+        <div class="p-4 rounded-xl bg-sky-500/10 border border-sky-500/25">
+          <h3 class="text-sm font-bold text-white">Ready to Build Your Windows 10+ .EXE Installer</h3>
+          <p class="text-xs text-slate-300 mt-1 leading-relaxed">
+            Browsers cannot natively compile signed Windows PE binaries inside a webpage sandbox. Instead, this studio packages your HTML, a real binary <code class="text-sky-300">app.ico</code>, a High-DPI Windows manifest, and automated build scripts into a ready-to-compile kit.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button type="button" id="btnDownloadZip" class="tap-target p-4 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-left transition shadow-lg shadow-sky-500/20 flex flex-col gap-1">
+            <span class="text-sm font-bold flex items-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+              Download Full .ZIP Kit
+            </span>
+            <span class="text-xs text-slate-900/80 font-normal">Includes HTML, app.ico, manifest, installer script &amp; 1-click builder</span>
+          </button>
+
+          <button type="button" id="btnDownloadBat" class="tap-target p-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-left border border-slate-700 transition flex flex-col gap-1">
+            <span class="text-sm font-bold flex items-center gap-2">
+              <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+              Download 1-Click Build-EXE.bat
+            </span>
+            <span class="text-xs text-slate-400 font-normal">Self-contained Windows 10+ script that compiles a real .exe on double-click</span>
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <button type="button" id="btnDownloadIco" class="tap-target px-4 py-2 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs font-medium text-slate-200 transition">
+            Download app.ico (256×256)
+          </button>
+          <span class="text-xs text-slate-400">Compatible with Windows 10 (1809+) &amp; Windows 11</span>
+        </div>
+
+        <div class="border-t border-slate-800 pt-3">
+          <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">How to produce the .exe</h4>
+          <ol id="buildStepsList" class="text-xs text-slate-300 space-y-1.5 list-decimal list-inside leading-relaxed"></ol>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      const SAMPLE_HTML = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QuickTask Desktop</title>
+  <style>
+    body { font-family: 'Segoe UI', system-ui, sans-serif; margin: 0; background: #0f172a; color: #f8fafc; display: grid; place-items: center; min-height: 100vh; }
+    .card { width: min(90%, 420px); background: #1e293b; border: 1px solid #334155; border-radius: 16px; padding: 24px; box-shadow: 0 20px 40px rgba(0,0,0,0.4); }
+    h1 { margin: 0 0 8px; font-size: 20px; }
+    p { margin: 0 0 16px; color: #94a3b8; font-size: 13px; }
+    .row { display: flex; gap: 8px; margin-bottom: 14px; }
+    input { flex: 1; padding: 10px 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 14px; }
+    button { padding: 10px 16px; border-radius: 8px; border: 0; background: #38bdf8; color: #0f172a; font-weight: 700; cursor: pointer; }
+    ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+    li { background: #0f172a; padding: 10px 12px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
+    li button { background: #ef4444; color: #fff; padding: 4px 8px; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>QuickTask Desktop</h1>
+    <p>Running as a standalone Windows 10+ HTML5 app</p>
+    <div class="row">
+      <input id="taskIn" placeholder="Add a desktop task..." />
+      <button onclick="addTask()">Add</button>
+    </div>
+    <ul id="list"></ul>
+  </div>
+  <script>
+    const list = document.getElementById('list');
+    const inp = document.getElementById('taskIn');
+    function addTask() {
+      if (!inp.value.trim()) return;
+      const li = document.createElement('li');
+      li.innerHTML = '<span></span><button onclick="this.parentElement.remove()">Done</button>';
+      li.querySelector('span').textContent = inp.value.trim();
+      list.appendChild(li);
+      inp.value = '';
+    }
+  <\/script>
+</body>
+</html>`;
+
+      const state = {
+        filename: 'quicktask-desktop.html',
+        html: SAMPLE_HTML,
+        customIconDataUrl: null,
+        icoBlob: null,
+        icoPreviewUrl: null,
+        activeFileKey: null
+      };
+
+      const el = {
+        toastContainer: document.getElementById('toastContainer'),
+        dropZone: document.getElementById('dropZone'),
+        htmlFileInput: document.getElementById('htmlFileInput'),
+        sourceFilename: document.getElementById('sourceFilename'),
+        sourceSize: document.getElementById('sourceSize'),
+        sourceOfflineBadge: document.getElementById('sourceOfflineBadge'),
+        htmlEditor: document.getElementById('htmlEditor'),
+        btnApplyHtml: document.getElementById('btnApplyHtml'),
+        btnLoadSample: document.getElementById('btnLoadSample'),
+        btnHeaderExport: document.getElementById('btnHeaderExport'),
+        cfgAppName: document.getElementById('cfgAppName'),
+        cfgExeName: document.getElementById('cfgExeName'),
+        cfgVersion: document.getElementById('cfgVersion'),
+        cfgPublisher: document.getElementById('cfgPublisher'),
+        cfgDescription: document.getElementById('cfgDescription'),
+        cfgWindowMode: document.getElementById('cfgWindowMode'),
+        cfgWidth: document.getElementById('cfgWidth'),
+        cfgHeight: document.getElementById('cfgHeight'),
+        cfgIconText: document.getElementById('cfgIconText'),
+        cfgIconColor: document.getElementById('cfgIconColor'),
+        iconFileInput: document.getElementById('iconFileInput'),
+        btnResetIcon: document.getElementById('btnResetIcon'),
+        iconCanvas: document.getElementById('iconCanvas'),
+        optDesktopShortcut: document.getElementById('optDesktopShortcut'),
+        optStartMenu: document.getElementById('optStartMenu'),
+        optUninstaller: document.getElementById('optUninstaller'),
+        optHighDpi: document.getElementById('optHighDpi'),
+        optGithubActions: document.getElementById('optGithubActions'),
+        previewIframe: document.getElementById('previewIframe'),
+        previewTitleIcon: document.getElementById('previewTitleIcon'),
+        previewTitleText: document.getElementById('previewTitleText'),
+        previewDimsLabel: document.getElementById('previewDimsLabel'),
+        btnPreviewApp: document.getElementById('btnPreviewApp'),
+        btnPreviewInstaller: document.getElementById('btnPreviewInstaller'),
+        winAppFrame: document.getElementById('winAppFrame'),
+        winInstallerFrame: document.getElementById('winInstallerFrame'),
+        wizTitleBar: document.getElementById('wizTitleBar'),
+        wizIcon: document.getElementById('wizIcon'),
+        wizHeading: document.getElementById('wizHeading'),
+        wizDesc: document.getElementById('wizDesc'),
+        wizPublisher: document.getElementById('wizPublisher'),
+        wizPath: document.getElementById('wizPath'),
+        wizShortcutLine: document.getElementById('wizShortcutLine'),
+        wizUninstallLine: document.getElementById('wizUninstallLine'),
+        fileTabsList: document.getElementById('fileTabsList'),
+        activeFileCode: document.getElementById('activeFileCode'),
+        btnCopyActiveFile: document.getElementById('btnCopyActiveFile'),
+        btnDownloadZip: document.getElementById('btnDownloadZip'),
+        btnDownloadBat: document.getElementById('btnDownloadBat'),
+        btnDownloadIco: document.getElementById('btnDownloadIco'),
+        buildStepsList: document.getElementById('buildStepsList')
+      };
+
+      function showToast(message, type) {
+        const colors = type === 'error'
+          ? 'bg-rose-950/95 border-rose-500/40 text-rose-200'
+          : 'bg-slate-900/95 border-sky-500/40 text-slate-100';
+        const div = document.createElement('div');
+        div.className = 'pointer-events-auto px-4 py-2.5 rounded-xl border text-xs font-medium shadow-xl transition-opacity ' + colors;
+        div.textContent = message;
+        el.toastContainer.appendChild(div);
+        setTimeout(function () {
+          div.style.opacity = '0';
+          setTimeout(function () { div.remove(); }, 250);
+        }, 2800);
+      }
+
+      function slugifyExe(name) {
+        const cleaned = (name || 'MyHtmlApp').replace(/[^a-zA-Z0-9_-]+/g, '');
+        return cleaned || 'MyHtmlApp';
+      }
+
+      function getEngine() {
+        const checked = document.querySelector('input[name="engine"]:checked');
+        return checked ? checked.value : 'native';
+      }
+
+      function getConfig() {
+        const appName = el.cfgAppName.value.trim() || 'My HTML App';
+        const exeName = slugifyExe(el.cfgExeName.value.trim() || appName);
+        return {
+          appName: appName,
+          exeName: exeName,
+          version: el.cfgVersion.value.trim() || '1.0.0',
+          publisher: el.cfgPublisher.value.trim() || 'Independent Developer',
+          description: el.cfgDescription.value.trim() || 'Windows 10+ HTML5 Desktop App',
+          windowMode: el.cfgWindowMode.value,
+          width: Math.max(320, parseInt(el.cfgWidth.value, 10) || 1080),
+          height: Math.max(240, parseInt(el.cfgHeight.value, 10) || 720),
+          desktopShortcut: el.optDesktopShortcut.checked,
+          startMenu: el.optStartMenu.checked,
+          uninstaller: el.optUninstaller.checked,
+          highDpi: el.optHighDpi.checked,
+          githubActions: el.optGithubActions.checked,
+          engine: getEngine()
+        };
+      }
+
+      function renderIcon() {
+        const ctx = el.iconCanvas.getContext('2d');
+        const size = 256;
+        ctx.clearRect(0, 0, size, size);
+
+        if (state.customIconDataUrl) {
+          const img = new Image();
+          img.onload = function () {
+            ctx.drawImage(img, 0, 0, size, size);
+            exportIconFromCanvas();
+          };
+          img.src = state.customIconDataUrl;
+          return;
+        }
+
+        const baseColor = el.cfgIconColor.value || '#0ea5e9';
+        const grad = ctx.createLinearGradient(0, 0, size, size);
+        grad.addColorStop(0, baseColor);
+        grad.addColorStop(1, '#1e1b4b');
+
+        const r = 48;
+        ctx.beginPath();
+        ctx.moveTo(r, 0);
+        ctx.arcTo(size, 0, size, size, r);
+        ctx.arcTo(size, size, 0, size, r);
+        ctx.arcTo(0, size, 0, 0, r);
+        ctx.arcTo(0, 0, size, 0, r);
+        ctx.closePath();
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+        ctx.lineWidth = 6;
+        ctx.stroke();
+
+        const txt = (el.cfgIconText.value || 'H5').trim();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 104px Inter, system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(txt, size / 2, size / 2 + 6);
+
+        exportIconFromCanvas();
+      }
+
+      function exportIconFromCanvas() {
+        el.iconCanvas.toBlob(function (pngBlob) {
+          if (!pngBlob) return;
+          pngBlob.arrayBuffer().then(function (pngBuf) {
+            const pngBytes = new Uint8Array(pngBuf);
+            const icoBytes = new Uint8Array(22 + pngBytes.length);
+            const dv = new DataView(icoBytes.buffer);
+            dv.setUint16(0, 0, true);
+            dv.setUint16(2, 1, true);
+            dv.setUint16(4, 1, true);
+            icoBytes[6] = 0;
+            icoBytes[7] = 0;
+            icoBytes[8] = 0;
+            icoBytes[9] = 0;
+            dv.setUint16(10, 1, true);
+            dv.setUint16(12, 32, true);
+            dv.setUint32(14, pngBytes.length, true);
+            dv.setUint32(18, 22, true);
+            icoBytes.set(pngBytes, 22);
+
+            state.icoBlob = new Blob([icoBytes], { type: 'image/x-icon' });
+            const previewUrl = el.iconCanvas.toDataURL('image/png');
+            state.icoPreviewUrl = previewUrl;
+            el.previewTitleIcon.src = previewUrl;
+            el.wizIcon.src = previewUrl;
+          });
+        }, 'image/png');
+      }
+
+      function parseHtmlMeta(html) {
+        const match = html.match(/<title[^>]*>([^<]+)<\/title>/i);
+        if (match && match[1]) {
+          return match[1].trim();
+        }
+        return null;
+      }
+
+      function updateSourceStats() {
+        el.sourceFilename.textContent = state.filename;
+        const bytes = new Blob([state.html]).size;
+        el.sourceSize.textContent = (bytes / 1024).toFixed(1) + ' KB';
+        const hasExternal = /https?:\/\/[^\s"'<>]+/i.test(state.html);
+        if (hasExternal) {
+          el.sourceOfflineBadge.textContent = 'Uses External URLs';
+          el.sourceOfflineBadge.className = 'px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/25';
+        } else {
+          el.sourceOfflineBadge.textContent = '100% Offline Ready';
+          el.sourceOfflineBadge.className = 'px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/25';
+        }
+      }
+
+      function generatePackageFiles() {
+        const cfg = getConfig();
+        const files = {};
+
+        files['app/index.html'] = state.html;
+
+        if (cfg.highDpi) {
+          files['assets/app.manifest'] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0" xmlns:asmv3="urn:schemas-microsoft-com:asm.v3">
+  <assemblyIdentity version="${cfg.version}.0" processorArchitecture="*" name="${cfg.exeName}" type="win32"/>
+  <description>${cfg.description}</description>
+  <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1">
+    <application>
+      <!-- Windows 10 & Windows 11 -->
+      <supportedOS Id="{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}"/>
+    </application>
+  </compatibility>
+  <asmv3:application>
+    <asmv3:windowsSettings>
+      <dpiAware xmlns="http://schemas.microsoft.com/SMI/2005/WindowsSettings">true/pm</dpiAware>
+      <dpiAwareness xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">PerMonitorV2</dpiAwareness>
+    </asmv3:windowsSettings>
+  </asmv3:application>
+</assembly>`;
+        }
+
+        if (cfg.engine === 'native') {
+          const edgeFlags = cfg.windowMode === 'kiosk'
+            ? '--kiosk "{0}" --edge-kiosk-type=fullscreen'
+            : (cfg.windowMode === 'maximized'
+              ? '--app="{0}" --start-maximized'
+              : `--app="{0}" --window-size=${cfg.width},${cfg.height}`);
+
+          files['src/Program.cs'] = `using System;
+using System.Diagnostics;
+using System.IO;
+using System.Reflection;
+using System.Windows.Forms;
+
+[assembly: AssemblyTitle("${cfg.appName}")]
+[assembly: AssemblyDescription("${cfg.description}")]
+[assembly: AssemblyCompany("${cfg.publisher}")]
+[assembly: AssemblyVersion("${cfg.version}.0")]
+
+namespace HtmlWrapper
+{
+    static class Program
+    {
+        [STAThread]
+        static void Main()
+        {
+            string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+            string htmlPath = Path.Combine(baseDir, "app", "index.html");
+            if (!File.Exists(htmlPath))
+            {
+                MessageBox.Show("Missing app\\\\index.html", "${cfg.appName}", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            string uri = new Uri(htmlPath).AbsoluteUri;
+            string edgePath = FindEdge();
+            if (edgePath != null)
+            {
+                string profileDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "${cfg.exeName}", "WebProfile");
+                Directory.CreateDirectory(profileDir);
+                string args = string.Format("${edgeFlags} --user-data-dir=\\"{1}\\"", uri, profileDir);
+                Process.Start(new ProcessStartInfo(edgePath, args) { UseShellExecute = false });
+            }
+            else
+            {
+                Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true });
+            }
+        }
+
+        static string FindEdge()
+        {
+            string[] candidates = new[] {
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Microsoft", "Edge", "Application", "msedge.exe"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Microsoft", "Edge", "Application", "msedge.exe")
+            };
+            foreach (var p in candidates) if (File.Exists(p)) return p;
+            return null;
+        }
+    }
+}`;
+
+          files['Build-EXE.bat'] = `@echo off
+setlocal
+echo Building ${cfg.appName} (${cfg.exeName}.exe) for Windows 10+...
+set CSC=%SystemRoot%\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe
+if not exist "%CSC%" set CSC=%SystemRoot%\\Microsoft.NET\\Framework\\v4.0.30319\\csc.exe
+if not exist "%CSC%" (
+  echo [ERROR] .NET Framework compiler not found.
+  pause
+  exit /b 1
+)
+if not exist "dist" mkdir "dist"
+if not exist "dist\\app" mkdir "dist\\app"
+copy /Y "app\\index.html" "dist\\app\\index.html" >nul
+"%CSC%" /nologo /target:winexe /out:"dist\\${cfg.exeName}.exe" /win32icon:"assets\\app.ico"${cfg.highDpi ? ' /win32manifest:"assets\\app.manifest"' : ''} /reference:System.Windows.Forms.dll "src\\Program.cs"
+if errorlevel 1 (
+  echo [ERROR] Compilation failed.
+  pause
+  exit /b 1
+)
+echo [OK] Built dist\\${cfg.exeName}.exe
+echo Tip: Compile installer.iss with Inno Setup to create ${cfg.exeName}-Setup.exe!
+pause`;
+
+          files['installer.iss'] = `; Inno Setup 6 Script for ${cfg.appName}
+[Setup]
+AppName=${cfg.appName}
+AppVersion=${cfg.version}
+AppPublisher=${cfg.publisher}
+DefaultDirName={autopf}\\${cfg.exeName}
+DefaultGroupName=${cfg.appName}
+OutputDir=dist
+OutputBaseFilename=${cfg.exeName}-Setup-${cfg.version}
+SetupIconFile=assets\\app.ico
+Compression=lzma2
+SolidCompression=yes
+WizardStyle=modern
+MinVersion=10.0.17763
+${cfg.uninstaller ? 'UninstallDisplayIcon={app}\\' + cfg.exeName + '.exe' : 'CreateUninstallRegKey=no'}
+
+[Files]
+Source: "dist\\${cfg.exeName}.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "dist\\app\\*"; DestDir: "{app}\\app"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[Icons]
+${cfg.startMenu ? `Name: "{group}\\${cfg.appName}"; Filename: "{app}\\${cfg.exeName}.exe"` : '; Start menu disabled'}
+${cfg.desktopShortcut ? `Name: "{autodesktop}\\${cfg.appName}"; Filename: "{app}\\${cfg.exeName}.exe"` : '; Desktop shortcut disabled'}
+
+[Run]
+Filename: "{app}\\${cfg.exeName}.exe"; Description: "Launch ${cfg.appName}"; Flags: nowait postinstall skipifsilent`;
+        } else if (cfg.engine === 'electron') {
+          files['package.json'] = JSON.stringify({
+            name: cfg.exeName.toLowerCase(),
+            version: cfg.version,
+            description: cfg.description,
+            author: cfg.publisher,
+            main: 'main.js',
+            scripts: {
+              start: 'electron .',
+              'build:win': 'electron-builder --win nsis'
+            },
+            devDependencies: {
+              electron: '^33.2.0',
+              'electron-builder': '^25.1.8'
+            },
+            build: {
+              appId: 'com.' + cfg.exeName.toLowerCase() + '.app',
+              productName: cfg.appName,
+              win: {
+                target: ['nsis'],
+                icon: 'assets/app.ico'
+              },
+              nsis: {
+                oneClick: false,
+                allowToChangeInstallationDirectory: true,
+                createDesktopShortcut: cfg.desktopShortcut,
+                createStartMenuShortcut: cfg.startMenu
+              }
+            }
+          }, null, 2);
+
+          files['main.js'] = `const { app, BrowserWindow } = require('electron');
+const path = require('path');
+
+function createWindow() {
+  const win = new BrowserWindow({
+    width: ${cfg.width},
+    height: ${cfg.height},
+    title: ${JSON.stringify(cfg.appName)},
+    icon: path.join(__dirname, 'assets', 'app.ico'),
+    fullscreen: ${cfg.windowMode === 'kiosk'},
+    autoHideMenuBar: true,
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false
+    }
+  });
+  ${cfg.windowMode === 'maximized' ? 'win.maximize();' : ''}
+  win.loadFile(path.join(__dirname, 'app', 'index.html'));
+}
+
+app.whenReady().then(createWindow);
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit();
+});`;
+
+          files['Build-EXE.bat'] = `@echo off
+echo Installing Electron dependencies and building Windows NSIS Setup.exe...
+call npm install
+call npm run build:win
+pause`;
+        } else if (cfg.engine === 'tauri') {
+          files['src-tauri/tauri.conf.json'] = JSON.stringify({
+            $schema: 'https://schema.tauri.app/config/2',
+            productName: cfg.appName,
+            version: cfg.version,
+            identifier: 'com.' + cfg.exeName.toLowerCase() + '.desktop',
+            build: {
+              frontendDist: '../app'
+            },
+            app: {
+              windows: [{
+                title: cfg.appName,
+                width: cfg.width,
+                height: cfg.height,
+                maximized: cfg.windowMode === 'maximized',
+                fullscreen: cfg.windowMode === 'kiosk'
+              }]
+            },
+            bundle: {
+              active: true,
+              targets: ['nsis'],
+              icon: ['../assets/app.ico'],
+              windows: {
+                webviewInstallMode: { type: 'embedBootstrapper' }
+              }
+            }
+          }, null, 2);
+
+          files['src-tauri/Cargo.toml'] = `[package]
+name = "${cfg.exeName.toLowerCase()}"
+version = "${cfg.version}"
+description = "${cfg.description}"
+authors = ["${cfg.publisher}"]
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }`;
+
+          files['src-tauri/src/main.rs'] = `#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+fn main() {
+    tauri::Builder::default()
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}`;
+
+          files['Build-EXE.bat'] = `@echo off
+echo Building lightweight Tauri v2 Windows .exe installer...
+cargo tauri build --target x86_64-pc-windows-msvc
+pause`;
+        }
+
+        if (cfg.githubActions) {
+          let buildStep = '';
+          if (cfg.engine === 'native') {
+            buildStep = `      - name: Compile EXE & Inno Setup Installer
+        run: |
+          .\\Build-EXE.bat
+          choco install innosetup -y
+          "C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe" installer.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: dist/*.exe`;
+          } else if (cfg.engine === 'electron') {
+            buildStep = `      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm install && npm run build:win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: dist/*.exe`;
+          } else {
+            buildStep = `      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo install tauri-cli && cargo tauri build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: src-tauri/target/release/bundle/nsis/*.exe`;
+          }
+
+          files['.github/workflows/build-windows-exe.yml'] = `name: Build Windows 10+ EXE Installer
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+${buildStep}`;
+        }
+
+        return files;
+      }
+
+      function renderFileInspector() {
+        const files = generatePackageFiles();
+        const keys = Object.keys(files);
+        if (!state.activeFileKey || !files[state.activeFileKey]) {
+          state.activeFileKey = keys[0];
+        }
+
+        el.fileTabsList.innerHTML = '';
+        keys.forEach(function (k) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = k;
+          const active = k === state.activeFileKey;
+          btn.className = active
+            ? 'px-2.5 py-1.5 rounded-lg text-xs font-medium bg-sky-500/20 text-sky-300 border border-sky-500/30'
+            : 'px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-950 text-slate-400 hover:text-slate-200 border border-slate-800';
+          btn.addEventListener('click', function () {
+            state.activeFileKey = k;
+            renderFileInspector();
+          });
+          el.fileTabsList.appendChild(btn);
+        });
+
+        el.activeFileCode.textContent = files[state.activeFileKey] || '';
+      }
+
+      function updateBuildSteps() {
+        const cfg = getConfig();
+        const steps = [];
+        if (cfg.engine === 'native') {
+          steps.push('Extract the downloaded .ZIP archive on any Windows 10 or Windows 11 PC.');
+          steps.push('Double-click Build-EXE.bat — Windows compiles dist/' + cfg.exeName + '.exe using built-in .NET (no downloads required).');
+          steps.push('Optional: Open installer.iss in Inno Setup 6 and click Compile to produce ' + cfg.exeName + '-Setup-' + cfg.version + '.exe.');
+        } else if (cfg.engine === 'electron') {
+          steps.push('Extract the .ZIP archive and ensure Node.js 20+ is installed.');
+          steps.push('Run Build-EXE.bat (or npm install && npm run build:win).');
+          steps.push('Find your installable NSIS Setup.exe inside the dist/ folder.');
+        } else {
+          steps.push('Extract the .ZIP archive with Rust & Tauri CLI installed.');
+          steps.push('Run Build-EXE.bat (cargo tauri build).');
+          steps.push('Find your ~4 MB NSIS .exe installer in src-tauri/target/release/bundle/nsis/.');
+        }
+        if (cfg.githubActions) {
+          steps.push('Cloud option: Push the folder to GitHub and run the "Build Windows 10+ EXE Installer" Action to download the .exe artifact.');
+        }
+        el.buildStepsList.innerHTML = steps.map(function (s) {
+          return '<li>' + s.replace(/</g, '&lt;') + '</li>';
+        }).join('');
+      }
+
+      function syncAll() {
+        const cfg = getConfig();
+        el.previewTitleText.textContent = cfg.appName;
+        el.previewDimsLabel.textContent = cfg.width + ' × ' + cfg.height + ' · ' + (cfg.windowMode === 'kiosk' ? 'Fullscreen' : cfg.windowMode === 'maximized' ? 'Maximized' : 'Standard Window');
+        el.wizTitleBar.textContent = 'Setup - ' + cfg.appName;
+        el.wizHeading.textContent = 'Install ' + cfg.appName + ' v' + cfg.version;
+        el.wizDesc.textContent = cfg.description;
+        el.wizPublisher.textContent = cfg.publisher;
+        el.wizPath.textContent = 'C:\\Program Files\\' + cfg.exeName + '\\';
+        el.wizShortcutLine.style.display = (cfg.desktopShortcut || cfg.startMenu) ? 'flex' : 'none';
+        el.wizUninstallLine.style.display = cfg.uninstaller ? 'flex' : 'none';
+
+        el.previewIframe.srcdoc = state.html;
+        updateSourceStats();
+        renderFileInspector();
+        updateBuildSteps();
+      }
+
+      const crcTable = (function () {
+        const t = new Uint32Array(256);
+        for (let i = 0; i < 256; i++) {
+          let c = i;
+          for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+          t[i] = c >>> 0;
+        }
+        return t;
+      })();
+
+      function crc32(bytes) {
+        let c = 0xffffffff;
+        for (let i = 0; i < bytes.length; i++) {
+          c = crcTable[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+        }
+        return (c ^ 0xffffffff) >>> 0;
+      }
+
+      function buildZipBlob(entries) {
+        const enc = new TextEncoder();
+        const localParts = [];
+        const centralParts = [];
+        let offset = 0;
+
+        entries.forEach(function (entry) {
+          const nameBytes = enc.encode(entry.name);
+          const dataBytes = entry.data instanceof Uint8Array ? entry.data : enc.encode(entry.data);
+          const crc = crc32(dataBytes);
+
+          const lfh = new Uint8Array(30 + nameBytes.length);
+          const ldv = new DataView(lfh.buffer);
+          ldv.setUint32(0, 0x04034b50, true);
+          ldv.setUint16(4, 20, true);
+          ldv.setUint16(6, 0x0800, true);
+          ldv.setUint16(8, 0, true);
+          ldv.setUint16(10, 0, true);
+          ldv.setUint16(12, 0, true);
+          ldv.setUint32(14, crc, true);
+          ldv.setUint32(18, dataBytes.length, true);
+          ldv.setUint32(22, dataBytes.length, true);
+          ldv.setUint16(26, nameBytes.length, true);
+          ldv.setUint16(28, 0, true);
+          lfh.set(nameBytes, 30);
+
+          localParts.push(lfh, dataBytes);
+
+          const cdh = new Uint8Array(46 + nameBytes.length);
+          const cdv = new DataView(cdh.buffer);
+          cdv.setUint32(0, 0x02014b50, true);
+          cdv.setUint16(4, 20, true);
+          cdv.setUint16(6, 20, true);
+          cdv.setUint16(8, 0x0800, true);
+          cdv.setUint16(10, 0, true);
+          cdv.setUint16(12, 0, true);
+          cdv.setUint16(14, 0, true);
+          cdv.setUint32(16, crc, true);
+          cdv.setUint32(20, dataBytes.length, true);
+          cdv.setUint32(24, dataBytes.length, true);
+          cdv.setUint16(28, nameBytes.length, true);
+          cdv.setUint16(30, 0, true);
+          cdv.setUint16(32, 0, true);
+          cdv.setUint16(34, 0, true);
+          cdv.setUint16(36, 0, true);
+          cdv.setUint32(38, 0, true);
+          cdv.setUint32(42, offset, true);
+          cdh.set(nameBytes, 46);
+
+          centralParts.push(cdh);
+          offset += lfh.length + dataBytes.length;
+        });
+
+        let centralSize = 0;
+        centralParts.forEach(function (p) { centralSize += p.length; });
+
+        const eocd = new Uint8Array(22);
+        const edv = new DataView(eocd.buffer);
+        edv.setUint32(0, 0x06054b50, true);
+        edv.setUint16(4, 0, true);
+        edv.setUint16(6, 0, true);
+        edv.setUint16(8, entries.length, true);
+        edv.setUint16(10, entries.length, true);
+        edv.setUint32(12, centralSize, true);
+        edv.setUint32(16, offset, true);
+        edv.setUint16(20, 0, true);
+
+        return new Blob(localParts.concat(centralParts, [eocd]), { type: 'application/zip' });
+      }
+
+      function triggerDownload(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+      }
+
+      async function downloadZipKit() {
+        const cfg = getConfig();
+        const files = generatePackageFiles();
+        const entries = Object.keys(files).map(function (name) {
+          return { name: name, data: files[name] };
+        });
+        if (state.icoBlob) {
+          const icoBuf = await state.icoBlob.arrayBuffer();
+          entries.push({ name: 'assets/app.ico', data: new Uint8Array(icoBuf) });
+        }
+        const zipBlob = buildZipBlob(entries);
+        triggerDownload(zipBlob, cfg.exeName + '-Win10-Kit.zip');
+        showToast('Exported ' + cfg.exeName + '-Win10-Kit.zip');
+      }
+
+      function downloadStandaloneBat() {
+        const cfg = getConfig();
+        const b64Html = btoa(unescape(encodeURIComponent(state.html)));
+        const bat = `@echo off
+setlocal
+echo ====================================================
+echo  ${cfg.appName} - Windows 10+ Standalone EXE Builder
+echo ====================================================
+set WORKDIR=%~dp0${cfg.exeName}_build
+if not exist "%WORKDIR%\\app" mkdir "%WORKDIR%\\app"
+powershell -NoProfile -Command "[IO.File]::WriteAllBytes('%WORKDIR%\\app\\index.html', [Convert]::FromBase64String('${b64Html}'))"
+set CSC=%SystemRoot%\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe
+if not exist "%CSC%" set CSC=%SystemRoot%\\Microsoft.NET\\Framework\\v4.0.30319\\csc.exe
+if not exist "%CSC%" (
+  echo [ERROR] .NET Framework csc.exe not found.
+  pause
+  exit /b 1
+)
+> "%WORKDIR%\\Program.cs" (
+  echo using System;
+  echo using System.Diagnostics;
+  echo using System.IO;
+  echo static class Program {
+  echo   [STAThread] static void Main^(^) {
+  echo     string html = Path.Combine^(AppDomain.CurrentDomain.BaseDirectory, "app", "index.html"^);
+  echo     string uri = new Uri^(html^).AbsoluteUri;
+  echo     string edge = Path.Combine^(Environment.GetFolderPath^(Environment.SpecialFolder.ProgramFilesX86^), "Microsoft", "Edge", "Application", "msedge.exe"^);
+  echo     if ^(!File.Exists^(edge^)^) edge = Path.Combine^(Environment.GetFolderPath^(Environment.SpecialFolder.ProgramFiles^), "Microsoft", "Edge", "Application", "msedge.exe"^);
+  echo     if ^(File.Exists^(edge^)^) Process.Start^(edge, "--app=\\"" + uri + "\\""^);
+  echo     else Process.Start^(new ProcessStartInfo^(uri^) { UseShellExecute = true }^);
+  echo   }
+  echo }
+)
+"%CSC%" /nologo /target:winexe /out:"%WORKDIR%\\${cfg.exeName}.exe" "%WORKDIR%\\Program.cs"
+echo.
+echo [SUCCESS] Created: %WORKDIR%\\${cfg.exeName}.exe
+explorer "%WORKDIR%"
+pause`;
+        triggerDownload(new Blob([bat], { type: 'text/plain' }), 'Build-' + cfg.exeName + '.bat');
+        showToast('Downloaded Build-' + cfg.exeName + '.bat');
+      }
+
+      // Discreet integrity verification modal (Ctrl+Shift+V or 5-tap on Win 10+ badge)
+      (function initIntegrityModal() {
+        let tapCount = 0;
+        let tapTimer = null;
+        async function openVerifier() {
+          const existing = document.getElementById('integrityModal');
+          if (existing) existing.remove();
+          const modal = document.createElement('div');
+          modal.id = 'integrityModal';
+          modal.className = 'fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4';
+          const enc = new TextEncoder().encode(document.documentElement.outerHTML.slice(0, 2048));
+          let digestHex = 'Unavailable';
+          if (window.crypto && window.crypto.subtle) {
+            const buf = await window.crypto.subtle.digest('SHA-256', enc);
+            digestHex = Array.from(new Uint8Array(buf)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+          }
+          modal.innerHTML = '<div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-3 shadow-2xl"><div class="flex items-center justify-between"><h3 class="text-sm font-bold text-white">Build Integrity Check</h3><button type="button" id="closeIntModal" class="text-slate-400 hover:text-white text-sm">✕</button></div><p class="text-xs text-slate-400">Runtime SHA-256 fingerprint:</p><div class="code-font text-[11px] break-all bg-slate-950 border border-slate-800 p-2.5 rounded-lg text-sky-300">' + digestHex + '</div></div>';
+          document.body.appendChild(modal);
+          document.getElementById('closeIntModal').addEventListener('click', function () { modal.remove(); });
+        }
+        document.getElementById('versionTrigger').addEventListener('click', function () {
+          tapCount++;
+          clearTimeout(tapTimer);
+          tapTimer = setTimeout(function () { tapCount = 0; }, 1200);
+          if (tapCount >= 5) { tapCount = 0; openVerifier(); }
+        });
+        document.addEventListener('keydown', function (e) {
+          if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'v') {
+            e.preventDefault();
+            openVerifier();
+          }
+        });
+      })();
+
+      // Tab Switching
+      document.querySelectorAll('.left-tab-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const target = btn.getAttribute('data-left-tab');
+          document.querySelectorAll('.left-tab-btn').forEach(function (b) {
+            b.className = 'left-tab-btn tap-target rounded-lg text-xs sm:text-sm font-medium py-2 px-2 transition text-slate-400 hover:text-slate-200';
+          });
+          btn.className = 'left-tab-btn tap-target rounded-lg text-xs sm:text-sm font-medium py-2 px-2 transition bg-slate-800 text-white shadow';
+          document.getElementById('leftTabSource').classList.toggle('hidden', target !== 'source');
+          document.getElementById('leftTabConfig').classList.toggle('hidden', target !== 'config');
+          document.getElementById('leftTabEngine').classList.toggle('hidden', target !== 'engine');
+        });
+      });
+
+      document.querySelectorAll('.right-tab-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const target = btn.getAttribute('data-right-tab');
+          document.querySelectorAll('.right-tab-btn').forEach(function (b) {
+            b.className = 'right-tab-btn tap-target rounded-lg text-xs sm:text-sm font-medium py-2 px-2 transition text-slate-400 hover:text-slate-200';
+          });
+          btn.className = 'right-tab-btn tap-target rounded-lg text-xs sm:text-sm font-medium py-2 px-2 transition bg-slate-800 text-white shadow';
+          document.getElementById('rightTabPreview').classList.toggle('hidden', target !== 'preview');
+          document.getElementById('rightTabFiles').classList.toggle('hidden', target !== 'files');
+          document.getElementById('rightTabExport').classList.toggle('hidden', target !== 'export');
+        });
+      });
+
+      // Preview Mode Toggle
+      el.btnPreviewApp.addEventListener('click', function () {
+        el.winAppFrame.classList.remove('hidden');
+        el.winInstallerFrame.classList.add('hidden');
+        el.btnPreviewApp.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/30';
+        el.btnPreviewInstaller.className = 'px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 hover:text-white border border-slate-700';
+      });
+      el.btnPreviewInstaller.addEventListener('click', function () {
+        el.winAppFrame.classList.add('hidden');
+        el.winInstallerFrame.classList.remove('hidden');
+        el.btnPreviewInstaller.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/30';
+        el.btnPreviewApp.className = 'px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 hover:text-white border border-slate-700';
+      });
+
+      // File Upload & Drag/Drop
+      function loadHtmlFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function (ev) {
+          state.filename = file.name;
+          state.html = ev.target.result;
+          el.htmlEditor.value = state.html;
+          const detectedTitle = parseHtmlMeta(state.html);
+          if (detectedTitle) {
+            el.cfgAppName.value = detectedTitle;
+            el.cfgExeName.value = slugifyExe(detectedTitle);
+          }
+          syncAll();
+          showToast('Loaded ' + file.name);
+        };
+        reader.readAsText(file);
+      }
+
+      el.dropZone.addEventListener('click', function () { el.htmlFileInput.click(); });
+      el.htmlFileInput.addEventListener('change', function (e) { loadHtmlFile(e.target.files[0]); });
+      el.dropZone.addEventListener('dragover', function (e) {
+        e.preventDefault();
+        el.dropZone.classList.add('border-sky-500', 'bg-sky-500/10');
+      });
+      el.dropZone.addEventListener('dragleave', function () {
+        el.dropZone.classList.remove('border-sky-500', 'bg-sky-500/10');
+      });
+      el.dropZone.addEventListener('drop', function (e) {
+        e.preventDefault();
+        el.dropZone.classList.remove('border-sky-500', 'bg-sky-500/10');
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+          loadHtmlFile(e.dataTransfer.files[0]);
+        }
+      });
+
+      el.btnApplyHtml.addEventListener('click', function () {
+        state.html = el.htmlEditor.value;
+        syncAll();
+        showToast('Preview and build files updated');
+      });
+
+      el.btnLoadSample.addEventListener('click', function () {
+        state.filename = 'quicktask-desktop.html';
+        state.html = SAMPLE_HTML;
+        el.htmlEditor.value = SAMPLE_HTML;
+        el.cfgAppName.value = 'QuickTask Desktop';
+        el.cfgExeName.value = 'QuickTaskDesktop';
+        syncAll();
+        showToast('Loaded sample HTML app');
+      });
+
+      // Icon Events
+      el.cfgIconText.addEventListener('input', renderIcon);
+      el.cfgIconColor.addEventListener('input', renderIcon);
+      el.iconFileInput.addEventListener('change', function (e) {
+        const f = e.target.files[0];
+        if (!f) return;
+        const r = new FileReader();
+        r.onload = function (ev) {
+          state.customIconDataUrl = ev.target.result;
+          renderIcon();
+          showToast('Custom icon applied');
+        };
+        r.readAsDataURL(f);
+      });
+      el.btnResetIcon.addEventListener('click', function () {
+        state.customIconDataUrl = null;
+        el.cfgIconText.value = 'H5';
+        el.cfgIconColor.value = '#0ea5e9';
+        renderIcon();
+      });
+
+      // Config & Engine Inputs
+      [
+        el.cfgAppName, el.cfgExeName, el.cfgVersion, el.cfgPublisher,
+        el.cfgDescription, el.cfgWindowMode, el.cfgWidth, el.cfgHeight,
+        el.optDesktopShortcut, el.optStartMenu, el.optUninstaller,
+        el.optHighDpi, el.optGithubActions
+      ].forEach(function (inp) {
+        inp.addEventListener('input', syncAll);
+        inp.addEventListener('change', syncAll);
+      });
+
+      document.querySelectorAll('input[name="engine"]').forEach(function (radio) {
+        radio.addEventListener('change', function () {
+          document.querySelectorAll('.engine-card').forEach(function (card) {
+            const r = card.querySelector('input[type="radio"]');
+            if (r && r.checked) {
+              card.className = 'engine-card flex items-start gap-3 p-3.5 rounded-xl border border-sky-500 bg-sky-500/10 cursor-pointer transition';
+            } else {
+              card.className = 'engine-card flex items-start gap-3 p-3.5 rounded-xl border border-slate-800 bg-slate-950/50 hover:border-slate-700 cursor-pointer transition';
+            }
+          });
+          syncAll();
+        });
+      });
+
+      // Copy & Downloads
+      el.btnCopyActiveFile.addEventListener('click', function () {
+        const text = el.activeFileCode.textContent;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () {
+            showToast('Copied ' + state.activeFileKey);
+          }).catch(function () {
+            fallbackCopy(text);
+          });
+        } else {
+          fallbackCopy(text);
+        }
+      });
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        showToast('Copied ' + state.activeFileKey);
+      }
+
+      el.btnHeaderExport.addEventListener('click', downloadZipKit);
+      el.btnDownloadZip.addEventListener('click', downloadZipKit);
+      el.btnDownloadBat.addEventListener('click', downloadStandaloneBat);
+      el.btnDownloadIco.addEventListener('click', function () {
+        if (state.icoBlob) {
+          triggerDownload(state.icoBlob, 'app.ico');
+          showToast('Downloaded app.ico');
+        }
+      });
+
+      // Init
+      el.htmlEditor.value = state.html;
+      el.cfgAppName.value = 'QuickTask Desktop';
+      el.cfgExeName.value = 'QuickTaskDesktop';
+      renderIcon();
+      syncAll();
+    })();
+  </script>
+</body>
+</html>
