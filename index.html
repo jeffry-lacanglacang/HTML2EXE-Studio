@@ -550,6 +550,70 @@
         return cleaned || 'MyHtmlApp';
       }
 
+      function slugifyPkgId(name) {
+        let cleaned = (name || 'my-html-app').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+        if (!cleaned || /^[0-9]/.test(cleaned)) cleaned = 'app-' + (cleaned || 'desktop');
+        return cleaned;
+      }
+
+      function slugifyCrateName(name) {
+        let cleaned = (name || 'my_html_app').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+        if (!cleaned || /^[0-9]/.test(cleaned)) cleaned = 'app_' + (cleaned || 'desktop');
+        return cleaned;
+      }
+
+      function normalizeWinVersion(ver) {
+        const parts = String(ver || '1.0.0').replace(/[^0-9.]/g, '').split('.').filter(Boolean).slice(0, 4);
+        while (parts.length < 4) parts.push('0');
+        return parts.map(function (p) {
+          const n = parseInt(p, 10);
+          return Number.isFinite(n) && n >= 0 ? String(Math.min(n, 65534)) : '0';
+        }).join('.');
+      }
+
+      function escapeCSharp(str) {
+        return String(str || '')
+          .replace(/\\/g, '\\\\')
+          .replace(/"/g, '\\"')
+          .replace(/\r/g, '\\r')
+          .replace(/\n/g, '\\n');
+      }
+
+      function escapeXml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&apos;');
+      }
+
+      function escapeIss(str) {
+        return String(str || '').replace(/[\r\n]+/g, ' ').replace(/"/g, '""');
+      }
+
+      function toCRLF(str) {
+        return String(str || '').replace(/\r?\n/g, '\r\n');
+      }
+
+      function bytesToBase64(bytes) {
+        let binary = '';
+        const chunkSize = 0x8000;
+        for (let i = 0; i < bytes.length; i += chunkSize) {
+          binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+        }
+        return btoa(binary);
+      }
+
+      function wrapBase64(b64, width) {
+        const w = width || 76;
+        const lines = [];
+        for (let i = 0; i < b64.length; i += w) {
+          lines.push(b64.slice(i, i + w));
+        }
+        return lines.join('\r\n');
+      }
+
       function getEngine() {
         const checked = document.querySelector('input[name="engine"]:checked');
         return checked ? checked.value : 'native';
@@ -622,32 +686,43 @@
       }
 
       function exportIconFromCanvas() {
-        el.iconCanvas.toBlob(function (pngBlob) {
-          if (!pngBlob) return;
-          pngBlob.arrayBuffer().then(function (pngBuf) {
-            const pngBytes = new Uint8Array(pngBuf);
-            const icoBytes = new Uint8Array(22 + pngBytes.length);
-            const dv = new DataView(icoBytes.buffer);
-            dv.setUint16(0, 0, true);
-            dv.setUint16(2, 1, true);
-            dv.setUint16(4, 1, true);
-            icoBytes[6] = 0;
-            icoBytes[7] = 0;
-            icoBytes[8] = 0;
-            icoBytes[9] = 0;
-            dv.setUint16(10, 1, true);
-            dv.setUint16(12, 32, true);
-            dv.setUint32(14, pngBytes.length, true);
-            dv.setUint32(18, 22, true);
-            icoBytes.set(pngBytes, 22);
+        return new Promise(function (resolve) {
+          el.iconCanvas.toBlob(function (pngBlob) {
+            if (!pngBlob) {
+              resolve(state.icoBlob);
+              return;
+            }
+            pngBlob.arrayBuffer().then(function (pngBuf) {
+              const pngBytes = new Uint8Array(pngBuf);
+              const icoBytes = new Uint8Array(22 + pngBytes.length);
+              const dv = new DataView(icoBytes.buffer);
+              dv.setUint16(0, 0, true);
+              dv.setUint16(2, 1, true);
+              dv.setUint16(4, 1, true);
+              icoBytes[6] = 0;
+              icoBytes[7] = 0;
+              icoBytes[8] = 0;
+              icoBytes[9] = 0;
+              dv.setUint16(10, 1, true);
+              dv.setUint16(12, 32, true);
+              dv.setUint32(14, pngBytes.length, true);
+              dv.setUint32(18, 22, true);
+              icoBytes.set(pngBytes, 22);
 
-            state.icoBlob = new Blob([icoBytes], { type: 'image/x-icon' });
-            const previewUrl = el.iconCanvas.toDataURL('image/png');
-            state.icoPreviewUrl = previewUrl;
-            el.previewTitleIcon.src = previewUrl;
-            el.wizIcon.src = previewUrl;
-          });
-        }, 'image/png');
+              state.icoBlob = new Blob([icoBytes], { type: 'image/x-icon' });
+              const previewUrl = el.iconCanvas.toDataURL('image/png');
+              state.icoPreviewUrl = previewUrl;
+              el.previewTitleIcon.src = previewUrl;
+              el.wizIcon.src = previewUrl;
+              resolve(state.icoBlob);
+            }).catch(function () { resolve(state.icoBlob); });
+          }, 'image/png');
+        });
+      }
+
+      async function ensureIcoBlob() {
+        if (state.icoBlob) return state.icoBlob;
+        return await exportIconFromCanvas();
       }
 
       function parseHtmlMeta(html) {
@@ -674,6 +749,13 @@
 
       function generatePackageFiles() {
         const cfg = getConfig();
+        const winVer = normalizeWinVersion(cfg.version);
+        const csAppName = escapeCSharp(cfg.appName);
+        const csDesc = escapeCSharp(cfg.description);
+        const csPub = escapeCSharp(cfg.publisher);
+        const csExeName = escapeCSharp(cfg.exeName);
+        const pkgId = slugifyPkgId(cfg.exeName);
+        const crateName = slugifyCrateName(cfg.exeName);
         const files = {};
 
         files['app/index.html'] = state.html;
@@ -681,8 +763,8 @@
         if (cfg.highDpi) {
           files['assets/app.manifest'] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0" xmlns:asmv3="urn:schemas-microsoft-com:asm.v3">
-  <assemblyIdentity version="${cfg.version}.0" processorArchitecture="*" name="${cfg.exeName}" type="win32"/>
-  <description>${cfg.description}</description>
+  <assemblyIdentity version="${winVer}" processorArchitecture="*" name="${escapeXml(cfg.exeName)}" type="win32"/>
+  <description>${escapeXml(cfg.description)}</description>
   <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1">
     <application>
       <!-- Windows 10 & Windows 11 -->
@@ -699,11 +781,11 @@
         }
 
         if (cfg.engine === 'native') {
-          const edgeFlags = cfg.windowMode === 'kiosk'
-            ? '--kiosk "{0}" --edge-kiosk-type=fullscreen'
+          const edgeArgsExpr = cfg.windowMode === 'kiosk'
+            ? `"--kiosk \\"" + uri + "\\" --edge-kiosk-type=fullscreen --user-data-dir=\\"" + profileDir + "\\""`
             : (cfg.windowMode === 'maximized'
-              ? '--app="{0}" --start-maximized'
-              : `--app="{0}" --window-size=${cfg.width},${cfg.height}`);
+              ? `"--app=\\"" + uri + "\\" --start-maximized --user-data-dir=\\"" + profileDir + "\\""`
+              : `"--app=\\"" + uri + "\\" --window-size=${cfg.width},${cfg.height} --user-data-dir=\\"" + profileDir + "\\""`);
 
           files['src/Program.cs'] = `using System;
 using System.Diagnostics;
@@ -711,10 +793,11 @@ using System.IO;
 using System.Reflection;
 using System.Windows.Forms;
 
-[assembly: AssemblyTitle("${cfg.appName}")]
-[assembly: AssemblyDescription("${cfg.description}")]
-[assembly: AssemblyCompany("${cfg.publisher}")]
-[assembly: AssemblyVersion("${cfg.version}.0")]
+[assembly: AssemblyTitle("${csAppName}")]
+[assembly: AssemblyDescription("${csDesc}")]
+[assembly: AssemblyCompany("${csPub}")]
+[assembly: AssemblyVersion("${winVer}")]
+[assembly: AssemblyFileVersion("${winVer}")]
 
 namespace HtmlWrapper
 {
@@ -723,26 +806,41 @@ namespace HtmlWrapper
         [STAThread]
         static void Main()
         {
-            string baseDir = AppDomain.CurrentDomain.BaseDirectory;
-            string htmlPath = Path.Combine(baseDir, "app", "index.html");
-            if (!File.Exists(htmlPath))
+            try
             {
-                MessageBox.Show("Missing app\\\\index.html", "${cfg.appName}", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return;
-            }
+                string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+                string htmlPath = Path.Combine(baseDir, "app", "index.html");
+                if (!File.Exists(htmlPath))
+                {
+                    MessageBox.Show("Missing app\\\\index.html", "${csAppName}", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    return;
+                }
 
-            string uri = new Uri(htmlPath).AbsoluteUri;
-            string edgePath = FindEdge();
-            if (edgePath != null)
-            {
-                string profileDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "${cfg.exeName}", "WebProfile");
-                Directory.CreateDirectory(profileDir);
-                string args = string.Format("${edgeFlags} --user-data-dir=\\"{1}\\"", uri, profileDir);
-                Process.Start(new ProcessStartInfo(edgePath, args) { UseShellExecute = false });
+                string uri = new Uri(htmlPath).AbsoluteUri;
+                string edgePath = FindEdge();
+                if (edgePath != null)
+                {
+                    string profileDir = Path.Combine(
+                        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                        "${csExeName}",
+                        "WebProfile"
+                    );
+                    Directory.CreateDirectory(profileDir);
+                    string args = ${edgeArgsExpr};
+                    ProcessStartInfo psi = new ProcessStartInfo(edgePath, args);
+                    psi.UseShellExecute = false;
+                    Process.Start(psi);
+                }
+                else
+                {
+                    ProcessStartInfo psi = new ProcessStartInfo(uri);
+                    psi.UseShellExecute = true;
+                    Process.Start(psi);
+                }
             }
-            else
+            catch (Exception ex)
             {
-                Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true });
+                MessageBox.Show("Failed to launch application:\\n" + ex.Message, "${csAppName}", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -752,44 +850,65 @@ namespace HtmlWrapper
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Microsoft", "Edge", "Application", "msedge.exe"),
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Microsoft", "Edge", "Application", "msedge.exe")
             };
-            foreach (var p in candidates) if (File.Exists(p)) return p;
+            foreach (string p in candidates)
+            {
+                if (File.Exists(p)) return p;
+            }
             return null;
         }
     }
 }`;
 
-          files['Build-EXE.bat'] = `@echo off
+          files['Build-EXE.bat'] = toCRLF(`@echo off
 setlocal
-echo Building ${cfg.appName} (${cfg.exeName}.exe) for Windows 10+...
-set CSC=%SystemRoot%\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe
-if not exist "%CSC%" set CSC=%SystemRoot%\\Microsoft.NET\\Framework\\v4.0.30319\\csc.exe
+cd /d "%~dp0"
+echo Building ${cfg.appName.replace(/[&|<>^%]/g, '')} (${cfg.exeName}.exe) for Windows 10+...
+set "CSC=%SystemRoot%\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe"
+if not exist "%CSC%" set "CSC=%SystemRoot%\\Microsoft.NET\\Framework\\v4.0.30319\\csc.exe"
 if not exist "%CSC%" (
-  echo [ERROR] .NET Framework compiler not found.
+  echo [ERROR] .NET Framework compiler ^(csc.exe^) not found.
+  pause
+  exit /b 1
+)
+if not exist "app\\index.html" (
+  echo [ERROR] Missing app\\index.html
   pause
   exit /b 1
 )
 if not exist "dist" mkdir "dist"
 if not exist "dist\\app" mkdir "dist\\app"
 copy /Y "app\\index.html" "dist\\app\\index.html" >nul
-"%CSC%" /nologo /target:winexe /out:"dist\\${cfg.exeName}.exe" /win32icon:"assets\\app.ico"${cfg.highDpi ? ' /win32manifest:"assets\\app.manifest"' : ''} /reference:System.Windows.Forms.dll "src\\Program.cs"
+set "ICON_ARG="
+if exist "assets\\app.ico" set "ICON_ARG=/win32icon:assets\\app.ico"
+set "MANIFEST_ARG="
+if exist "assets\\app.manifest" set "MANIFEST_ARG=/win32manifest:assets\\app.manifest"
+"%CSC%" /nologo /target:winexe /optimize+ /out:"dist\\${cfg.exeName}.exe" %ICON_ARG% %MANIFEST_ARG% /reference:System.Windows.Forms.dll "src\\Program.cs"
 if errorlevel 1 (
   echo [ERROR] Compilation failed.
   pause
   exit /b 1
 )
 echo [OK] Built dist\\${cfg.exeName}.exe
-echo Tip: Compile installer.iss with Inno Setup to create ${cfg.exeName}-Setup.exe!
-pause`;
+set "ISCC=%ProgramFiles(x86)%\\Inno Setup 6\\ISCC.exe"
+if not exist "%ISCC%" set "ISCC=%ProgramFiles%\\Inno Setup 6\\ISCC.exe"
+if exist "%ISCC%" (
+  echo [INFO] Inno Setup 6 detected. Compiling installer.iss...
+  "%ISCC%" "installer.iss"
+  if not errorlevel 1 echo [OK] Installer built in dist\\
+) else (
+  echo Tip: Install Inno Setup 6 and compile installer.iss to create ${cfg.exeName}-Setup-${cfg.version}.exe.
+)
+pause`);
 
-          files['installer.iss'] = `; Inno Setup 6 Script for ${cfg.appName}
+          files['installer.iss'] = toCRLF(`; Inno Setup 6 Script for ${escapeIss(cfg.appName)}
 [Setup]
-AppName=${cfg.appName}
-AppVersion=${cfg.version}
-AppPublisher=${cfg.publisher}
+AppName=${escapeIss(cfg.appName)}
+AppVersion=${escapeIss(cfg.version)}
+AppPublisher=${escapeIss(cfg.publisher)}
 DefaultDirName={autopf}\\${cfg.exeName}
-DefaultGroupName=${cfg.appName}
+DefaultGroupName=${escapeIss(cfg.appName)}
 OutputDir=dist
-OutputBaseFilename=${cfg.exeName}-Setup-${cfg.version}
+OutputBaseFilename=${cfg.exeName}-Setup-${cfg.version.replace(/[^a-zA-Z0-9._-]/g, '')}
 SetupIconFile=assets\\app.ico
 Compression=lzma2
 SolidCompression=yes
@@ -802,14 +921,14 @@ Source: "dist\\${cfg.exeName}.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "dist\\app\\*"; DestDir: "{app}\\app"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-${cfg.startMenu ? `Name: "{group}\\${cfg.appName}"; Filename: "{app}\\${cfg.exeName}.exe"` : '; Start menu disabled'}
-${cfg.desktopShortcut ? `Name: "{autodesktop}\\${cfg.appName}"; Filename: "{app}\\${cfg.exeName}.exe"` : '; Desktop shortcut disabled'}
+${cfg.startMenu ? `Name: "{group}\\${escapeIss(cfg.appName)}"; Filename: "{app}\\${cfg.exeName}.exe"` : '; Start menu disabled'}
+${cfg.desktopShortcut ? `Name: "{autodesktop}\\${escapeIss(cfg.appName)}"; Filename: "{app}\\${cfg.exeName}.exe"` : '; Desktop shortcut disabled'}
 
 [Run]
-Filename: "{app}\\${cfg.exeName}.exe"; Description: "Launch ${cfg.appName}"; Flags: nowait postinstall skipifsilent`;
+Filename: "{app}\\${cfg.exeName}.exe"; Description: "Launch ${escapeIss(cfg.appName)}"; Flags: nowait postinstall skipifsilent`);
         } else if (cfg.engine === 'electron') {
           files['package.json'] = JSON.stringify({
-            name: cfg.exeName.toLowerCase(),
+            name: pkgId,
             version: cfg.version,
             description: cfg.description,
             author: cfg.publisher,
@@ -823,7 +942,7 @@ Filename: "{app}\\${cfg.exeName}.exe"; Description: "Launch ${cfg.appName}"; Fla
               'electron-builder': '^25.1.8'
             },
             build: {
-              appId: 'com.' + cfg.exeName.toLowerCase() + '.app',
+              appId: 'com.' + pkgId.replace(/-/g, '') + '.app',
               productName: cfg.appName,
               win: {
                 target: ['nsis'],
@@ -863,17 +982,23 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });`;
 
-          files['Build-EXE.bat'] = `@echo off
+          files['Build-EXE.bat'] = toCRLF(`@echo off
+cd /d "%~dp0"
 echo Installing Electron dependencies and building Windows NSIS Setup.exe...
 call npm install
+if errorlevel 1 (
+  echo [ERROR] npm install failed. Ensure Node.js 20+ is installed.
+  pause
+  exit /b 1
+)
 call npm run build:win
-pause`;
+pause`);
         } else if (cfg.engine === 'tauri') {
           files['src-tauri/tauri.conf.json'] = JSON.stringify({
             $schema: 'https://schema.tauri.app/config/2',
             productName: cfg.appName,
             version: cfg.version,
-            identifier: 'com.' + cfg.exeName.toLowerCase() + '.desktop',
+            identifier: 'com.' + pkgId.replace(/-/g, '') + '.desktop',
             build: {
               frontendDist: '../app'
             },
@@ -889,7 +1014,7 @@ pause`;
             bundle: {
               active: true,
               targets: ['nsis'],
-              icon: ['../assets/app.ico'],
+              icon: ['icons/icon.ico'],
               windows: {
                 webviewInstallMode: { type: 'embedBootstrapper' }
               }
@@ -897,10 +1022,10 @@ pause`;
           }, null, 2);
 
           files['src-tauri/Cargo.toml'] = `[package]
-name = "${cfg.exeName.toLowerCase()}"
+name = "${crateName}"
 version = "${cfg.version}"
-description = "${cfg.description}"
-authors = ["${cfg.publisher}"]
+description = "${escapeCSharp(cfg.description)}"
+authors = ["${escapeCSharp(cfg.publisher)}"]
 edition = "2021"
 
 [build-dependencies]
@@ -908,6 +1033,10 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = [] }`;
+
+          files['src-tauri/build.rs'] = `fn main() {
+    tauri_build::build()
+}`;
 
           files['src-tauri/src/main.rs'] = `#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -917,19 +1046,21 @@ fn main() {
         .expect("error while running tauri application");
 }`;
 
-          files['Build-EXE.bat'] = `@echo off
+          files['Build-EXE.bat'] = toCRLF(`@echo off
+cd /d "%~dp0"
 echo Building lightweight Tauri v2 Windows .exe installer...
 cargo tauri build --target x86_64-pc-windows-msvc
-pause`;
+pause`);
         }
 
         if (cfg.githubActions) {
           let buildStep = '';
           if (cfg.engine === 'native') {
             buildStep = `      - name: Compile EXE & Inno Setup Installer
+        shell: cmd
         run: |
-          .\\Build-EXE.bat
-          choco install innosetup -y
+          call Build-EXE.bat < nul
+          choco install innosetup -y --no-progress
           "C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe" installer.iss
       - uses: actions/upload-artifact@v4
         with:
@@ -946,7 +1077,7 @@ pause`;
           path: dist/*.exe`;
           } else {
             buildStep = `      - uses: dtolnay/rust-toolchain@stable
-      - run: cargo install tauri-cli && cargo tauri build
+      - run: cargo install tauri-cli --version "^2" && cargo tauri build
       - uses: actions/upload-artifact@v4
         with:
           name: windows-installer
@@ -1142,54 +1273,106 @@ ${buildStep}`;
         const entries = Object.keys(files).map(function (name) {
           return { name: name, data: files[name] };
         });
-        if (state.icoBlob) {
-          const icoBuf = await state.icoBlob.arrayBuffer();
-          entries.push({ name: 'assets/app.ico', data: new Uint8Array(icoBuf) });
+        const icoBlob = await ensureIcoBlob();
+        if (icoBlob) {
+          const icoBytes = new Uint8Array(await icoBlob.arrayBuffer());
+          entries.push({ name: 'assets/app.ico', data: icoBytes });
+          if (cfg.engine === 'tauri') {
+            entries.push({ name: 'src-tauri/icons/icon.ico', data: icoBytes });
+          }
         }
         const zipBlob = buildZipBlob(entries);
         triggerDownload(zipBlob, cfg.exeName + '-Win10-Kit.zip');
         showToast('Exported ' + cfg.exeName + '-Win10-Kit.zip');
       }
 
-      function downloadStandaloneBat() {
+      async function downloadStandaloneBat() {
         const cfg = getConfig();
-        const b64Html = btoa(unescape(encodeURIComponent(state.html)));
-        const bat = `@echo off
-setlocal
-echo ====================================================
-echo  ${cfg.appName} - Windows 10+ Standalone EXE Builder
-echo ====================================================
-set WORKDIR=%~dp0${cfg.exeName}_build
-if not exist "%WORKDIR%\\app" mkdir "%WORKDIR%\\app"
-powershell -NoProfile -Command "[IO.File]::WriteAllBytes('%WORKDIR%\\app\\index.html', [Convert]::FromBase64String('${b64Html}'))"
-set CSC=%SystemRoot%\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe
-if not exist "%CSC%" set CSC=%SystemRoot%\\Microsoft.NET\\Framework\\v4.0.30319\\csc.exe
-if not exist "%CSC%" (
-  echo [ERROR] .NET Framework csc.exe not found.
-  pause
-  exit /b 1
-)
-> "%WORKDIR%\\Program.cs" (
-  echo using System;
-  echo using System.Diagnostics;
-  echo using System.IO;
-  echo static class Program {
-  echo   [STAThread] static void Main^(^) {
-  echo     string html = Path.Combine^(AppDomain.CurrentDomain.BaseDirectory, "app", "index.html"^);
-  echo     string uri = new Uri^(html^).AbsoluteUri;
-  echo     string edge = Path.Combine^(Environment.GetFolderPath^(Environment.SpecialFolder.ProgramFilesX86^), "Microsoft", "Edge", "Application", "msedge.exe"^);
-  echo     if ^(!File.Exists^(edge^)^) edge = Path.Combine^(Environment.GetFolderPath^(Environment.SpecialFolder.ProgramFiles^), "Microsoft", "Edge", "Application", "msedge.exe"^);
-  echo     if ^(File.Exists^(edge^)^) Process.Start^(edge, "--app=\\"" + uri + "\\""^);
-  echo     else Process.Start^(new ProcessStartInfo^(uri^) { UseShellExecute = true }^);
-  echo   }
-  echo }
-)
-"%CSC%" /nologo /target:winexe /out:"%WORKDIR%\\${cfg.exeName}.exe" "%WORKDIR%\\Program.cs"
-echo.
-echo [SUCCESS] Created: %WORKDIR%\\${cfg.exeName}.exe
-explorer "%WORKDIR%"
-pause`;
-        triggerDownload(new Blob([bat], { type: 'text/plain' }), 'Build-' + cfg.exeName + '.bat');
+        const pkgFiles = generatePackageFiles();
+        const enc = new TextEncoder();
+
+        let csSource = pkgFiles['src/Program.cs'];
+        if (!csSource) {
+          // Always generate a valid Native C# launcher for the standalone 1-click BAT
+          const winVer = normalizeWinVersion(cfg.version);
+          const csAppName = escapeCSharp(cfg.appName);
+          const csDesc = escapeCSharp(cfg.description);
+          const csPub = escapeCSharp(cfg.publisher);
+          const csExeName = escapeCSharp(cfg.exeName);
+          const edgeArgsExpr = cfg.windowMode === 'kiosk'
+            ? `"--kiosk \\"" + uri + "\\" --edge-kiosk-type=fullscreen --user-data-dir=\\"" + profileDir + "\\""`
+            : (cfg.windowMode === 'maximized'
+              ? `"--app=\\"" + uri + "\\" --start-maximized --user-data-dir=\\"" + profileDir + "\\""`
+              : `"--app=\\"" + uri + "\\" --window-size=${cfg.width},${cfg.height} --user-data-dir=\\"" + profileDir + "\\""`);
+          csSource = `using System;\nusing System.Diagnostics;\nusing System.IO;\nusing System.Reflection;\nusing System.Windows.Forms;\n[assembly: AssemblyTitle("${csAppName}")]\n[assembly: AssemblyDescription("${csDesc}")]\n[assembly: AssemblyCompany("${csPub}")]\n[assembly: AssemblyVersion("${winVer}")]\nnamespace HtmlWrapper {\n  static class Program {\n    [STAThread] static void Main() {\n      string baseDir = AppDomain.CurrentDomain.BaseDirectory;\n      string htmlPath = Path.Combine(baseDir, "app", "index.html");\n      if (!File.Exists(htmlPath)) { MessageBox.Show("Missing app\\\\index.html", "${csAppName}", MessageBoxButtons.OK, MessageBoxIcon.Error); return; }\n      string uri = new Uri(htmlPath).AbsoluteUri;\n      string edge = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Microsoft", "Edge", "Application", "msedge.exe");\n      if (!File.Exists(edge)) edge = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Microsoft", "Edge", "Application", "msedge.exe");\n      if (File.Exists(edge)) {\n        string profileDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "${csExeName}", "WebProfile");\n        Directory.CreateDirectory(profileDir);\n        Process.Start(new ProcessStartInfo(edge, ${edgeArgsExpr}) { UseShellExecute = false });\n      } else {\n        Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true });\n      }\n    }\n  }\n}`;
+        }
+
+        const htmlB64 = wrapBase64(bytesToBase64(enc.encode(state.html)), 76);
+        const csB64 = wrapBase64(bytesToBase64(enc.encode(csSource)), 76);
+
+        let manifestSection = '';
+        let manifestArg = '';
+        if (pkgFiles['assets/app.manifest']) {
+          const manifestB64 = wrapBase64(bytesToBase64(enc.encode(pkgFiles['assets/app.manifest'])), 76);
+          manifestSection = '\r\n::===START_MANIFEST===\r\n' + manifestB64 + '\r\n::===END_MANIFEST===';
+          manifestArg = ' /win32manifest:"%WORKDIR%\\assets\\app.manifest"';
+        }
+
+        let icoSection = '';
+        let icoArg = '';
+        const icoBlob = await ensureIcoBlob();
+        if (icoBlob) {
+          const icoBytes = new Uint8Array(await icoBlob.arrayBuffer());
+          const icoB64 = wrapBase64(bytesToBase64(icoBytes), 76);
+          icoSection = '\r\n::===START_ICO===\r\n' + icoB64 + '\r\n::===END_ICO===';
+          icoArg = ' /win32icon:"%WORKDIR%\\assets\\app.ico"';
+        }
+
+        const batLines = [
+          '@echo off',
+          'setlocal',
+          'cd /d "%~dp0"',
+          'echo ====================================================',
+          'echo  ' + cfg.appName.replace(/[&|<>^%]/g, '') + ' - Windows 10+ Standalone EXE Builder',
+          'echo ====================================================',
+          'set "SELF=%~f0"',
+          'set "WORKDIR=%~dp0' + cfg.exeName + '_build"',
+          'if not exist "%WORKDIR%\\app" mkdir "%WORKDIR%\\app"',
+          'if not exist "%WORKDIR%\\assets" mkdir "%WORKDIR%\\assets"',
+          'if not exist "%WORKDIR%\\src" mkdir "%WORKDIR%\\src"',
+          "powershell -NoProfile -ExecutionPolicy Bypass -Command \"$t=[IO.File]::ReadAllText($env:SELF); function X($m,$o){$p='::===START_'+$m+'===\\r?\\n([\\s\\S]*?)\\r?\\n::===END_'+$m+'==='; if($t -match $p){[IO.File]::WriteAllBytes($o,[Convert]::FromBase64String(($Matches[1] -replace '\\s+','')))}}; X 'HTML' (Join-Path $env:WORKDIR 'app\\index.html'); X 'CS' (Join-Path $env:WORKDIR 'src\\Program.cs'); X 'MANIFEST' (Join-Path $env:WORKDIR 'assets\\app.manifest'); X 'ICO' (Join-Path $env:WORKDIR 'assets\\app.ico')\"",
+          'if errorlevel 1 (',
+          '  echo [ERROR] Failed to extract embedded files.',
+          '  pause',
+          '  exit /b 1',
+          ')',
+          'set "CSC=%SystemRoot%\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe"',
+          'if not exist "%CSC%" set "CSC=%SystemRoot%\\Microsoft.NET\\Framework\\v4.0.30319\\csc.exe"',
+          'if not exist "%CSC%" (',
+          '  echo [ERROR] .NET Framework compiler ^(csc.exe^) not found.',
+          '  pause',
+          '  exit /b 1',
+          ')',
+          '"%CSC%" /nologo /target:winexe /optimize+ /out:"%WORKDIR%\\' + cfg.exeName + '.exe"' + icoArg + manifestArg + ' /reference:System.Windows.Forms.dll "%WORKDIR%\\src\\Program.cs"',
+          'if errorlevel 1 (',
+          '  echo [ERROR] Compilation failed.',
+          '  pause',
+          '  exit /b 1',
+          ')',
+          'echo.',
+          'echo [SUCCESS] Created: %WORKDIR%\\' + cfg.exeName + '.exe',
+          'explorer "%WORKDIR%"',
+          'pause',
+          'exit /b 0',
+          '::===START_HTML===',
+          htmlB64,
+          '::===END_HTML===',
+          '::===START_CS===',
+          csB64,
+          '::===END_CS===' + manifestSection + icoSection
+        ];
+
+        triggerDownload(new Blob([batLines.join('\r\n') + '\r\n'], { type: 'text/plain;charset=utf-8' }), 'Build-' + cfg.exeName + '.bat');
         showToast('Downloaded Build-' + cfg.exeName + '.bat');
       }
 
@@ -1393,9 +1576,10 @@ pause`;
       el.btnHeaderExport.addEventListener('click', downloadZipKit);
       el.btnDownloadZip.addEventListener('click', downloadZipKit);
       el.btnDownloadBat.addEventListener('click', downloadStandaloneBat);
-      el.btnDownloadIco.addEventListener('click', function () {
-        if (state.icoBlob) {
-          triggerDownload(state.icoBlob, 'app.ico');
+      el.btnDownloadIco.addEventListener('click', async function () {
+        const icoBlob = await ensureIcoBlob();
+        if (icoBlob) {
+          triggerDownload(icoBlob, 'app.ico');
           showToast('Downloaded app.ico');
         }
       });
