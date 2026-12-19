@@ -196,27 +196,33 @@
         </div>
 
         <!-- App Icon Studio -->
-        <div class="border-t border-slate-800 pt-3">
-          <div class="flex items-center justify-between mb-2.5">
-            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Windows .ICO Icon Generator</h3>
-            <label class="text-xs font-medium text-sky-400 hover:text-sky-300 cursor-pointer">
-              Upload PNG/SVG
-              <input type="file" id="iconFileInput" accept="image/png,image/jpeg,image/svg+xml,image/x-icon" class="hidden" />
-            </label>
+        <div class="border-t border-slate-800 pt-3 flex flex-col gap-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">App Icon (.ICO)</h3>
+            <span id="iconFileStatus" class="text-[11px] text-slate-400 truncate">Generated monogram</span>
           </div>
-          <div class="flex items-center gap-4 bg-slate-950/70 border border-slate-800 rounded-xl p-3">
-            <canvas id="iconCanvas" width="256" height="256" class="w-16 h-16 rounded-xl border border-slate-700 shrink-0 bg-slate-900"></canvas>
-            <div class="flex-1 grid grid-cols-2 gap-2.5">
-              <div>
-                <label for="cfgIconText" class="block text-[11px] text-slate-400 mb-1">Monogram / Emoji</label>
-                <input id="cfgIconText" type="text" maxlength="3" value="H5" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-slate-100" />
+          <div id="iconDropZone" class="border-2 border-dashed border-slate-700 hover:border-sky-500/70 rounded-xl p-3 flex items-center gap-3.5 transition cursor-pointer bg-slate-950/60">
+            <input type="file" id="iconFileInput" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/x-icon,.ico" class="hidden" />
+            <canvas id="iconCanvas" width="256" height="256" class="w-14 h-14 rounded-xl border border-slate-700 shrink-0 bg-slate-900"></canvas>
+            <div class="flex-1 min-w-0">
+              <p class="text-xs font-semibold text-slate-100">Upload custom app icon</p>
+              <p class="text-[11px] text-slate-400 mt-0.5">Drop PNG, JPG, SVG, WebP, or .ICO here, or tap to browse</p>
+              <div class="flex items-center gap-2 mt-2">
+                <button type="button" id="btnUploadIcon" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-sky-500/20 text-sky-300 hover:bg-sky-500/30 border border-sky-500/35 transition">Choose Icon</button>
+                <button type="button" id="btnResetIcon" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">Reset</button>
               </div>
-              <div>
-                <label for="cfgIconColor" class="block text-[11px] text-slate-400 mb-1">Accent Color</label>
-                <div class="flex items-center gap-2">
-                  <input id="cfgIconColor" type="color" value="#0ea5e9" class="h-10 w-12 rounded cursor-pointer bg-transparent border-0" />
-                  <button type="button" id="btnResetIcon" class="text-xs text-slate-400 hover:text-white underline">Reset</button>
-                </div>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5 bg-slate-950/50 border border-slate-800 rounded-xl p-2.5">
+            <div>
+              <label for="cfgIconText" class="block text-[11px] text-slate-400 mb-1">Monogram / Emoji</label>
+              <input id="cfgIconText" type="text" maxlength="3" value="H5" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-slate-100" />
+            </div>
+            <div>
+              <label for="cfgIconColor" class="block text-[11px] text-slate-400 mb-1">Accent Color</label>
+              <div class="flex items-center gap-2">
+                <input id="cfgIconColor" type="color" value="#0ea5e9" class="h-10 w-12 rounded cursor-pointer bg-transparent border-0" />
+                <span class="text-[11px] text-slate-400">Fallback badge</span>
               </div>
             </div>
           </div>
@@ -472,6 +478,8 @@
         filename: 'quicktask-desktop.html',
         html: SAMPLE_HTML,
         customIconDataUrl: null,
+        customIconName: null,
+        customRawIcoBlob: null,
         icoBlob: null,
         icoPreviewUrl: null,
         activeFileKey: null
@@ -498,7 +506,10 @@
         cfgHeight: document.getElementById('cfgHeight'),
         cfgIconText: document.getElementById('cfgIconText'),
         cfgIconColor: document.getElementById('cfgIconColor'),
+        iconDropZone: document.getElementById('iconDropZone'),
         iconFileInput: document.getElementById('iconFileInput'),
+        iconFileStatus: document.getElementById('iconFileStatus'),
+        btnUploadIcon: document.getElementById('btnUploadIcon'),
         btnResetIcon: document.getElementById('btnResetIcon'),
         iconCanvas: document.getElementById('iconCanvas'),
         optDesktopShortcut: document.getElementById('optDesktopShortcut'),
@@ -646,14 +657,40 @@
         ctx.clearRect(0, 0, size, size);
 
         if (state.customIconDataUrl) {
+          el.iconFileStatus.textContent = state.customIconName || 'Custom icon';
+          el.iconFileStatus.className = 'text-[11px] text-emerald-400 font-medium truncate';
           const img = new Image();
           img.onload = function () {
-            ctx.drawImage(img, 0, 0, size, size);
-            exportIconFromCanvas();
+            ctx.clearRect(0, 0, size, size);
+            const scale = Math.min(size / (img.width || size), size / (img.height || size));
+            const drawW = (img.width || size) * scale;
+            const drawH = (img.height || size) * scale;
+            const offsetX = (size - drawW) / 2;
+            const offsetY = (size - drawH) / 2;
+            ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
+            if (state.customRawIcoBlob) {
+              state.icoBlob = state.customRawIcoBlob;
+              const previewUrl = el.iconCanvas.toDataURL('image/png');
+              state.icoPreviewUrl = previewUrl;
+              el.previewTitleIcon.src = previewUrl;
+              el.wizIcon.src = previewUrl;
+            } else {
+              exportIconFromCanvas();
+            }
+          };
+          img.onerror = function () {
+            showToast('Could not decode uploaded icon image', 'error');
+            state.customIconDataUrl = null;
+            state.customIconName = null;
+            state.customRawIcoBlob = null;
+            renderIcon();
           };
           img.src = state.customIconDataUrl;
           return;
         }
+
+        el.iconFileStatus.textContent = 'Generated monogram';
+        el.iconFileStatus.className = 'text-[11px] text-slate-400 truncate';
 
         const baseColor = el.cfgIconColor.value || '#0ea5e9';
         const grad = ctx.createLinearGradient(0, 0, size, size);
@@ -1504,24 +1541,67 @@ ${buildStep}`;
       });
 
       // Icon Events
-      el.cfgIconText.addEventListener('input', renderIcon);
-      el.cfgIconColor.addEventListener('input', renderIcon);
-      el.iconFileInput.addEventListener('change', function (e) {
-        const f = e.target.files[0];
-        if (!f) return;
+      function loadIconFile(file) {
+        if (!file) return;
+        const isIco = /\.ico$/i.test(file.name) || file.type === 'image/x-icon' || file.type === 'image/vnd.microsoft.icon';
+        const isImage = isIco || /^image\/(png|jpeg|webp|svg\+xml)$/i.test(file.type);
+        if (!isImage) {
+          showToast('Please upload a PNG, JPG, SVG, WebP, or .ICO file', 'error');
+          return;
+        }
+        state.customRawIcoBlob = isIco ? file : null;
+        state.customIconName = file.name;
         const r = new FileReader();
         r.onload = function (ev) {
           state.customIconDataUrl = ev.target.result;
           renderIcon();
-          showToast('Custom icon applied');
+          showToast('Applied icon: ' + file.name);
         };
-        r.readAsDataURL(f);
+        r.readAsDataURL(file);
+      }
+
+      el.cfgIconText.addEventListener('input', function () {
+        if (state.customIconDataUrl) return;
+        renderIcon();
       });
-      el.btnResetIcon.addEventListener('click', function () {
+      el.cfgIconColor.addEventListener('input', function () {
+        if (state.customIconDataUrl) return;
+        renderIcon();
+      });
+      el.btnUploadIcon.addEventListener('click', function (e) {
+        e.stopPropagation();
+        el.iconFileInput.click();
+      });
+      el.iconDropZone.addEventListener('click', function () {
+        el.iconFileInput.click();
+      });
+      el.iconDropZone.addEventListener('dragover', function (e) {
+        e.preventDefault();
+        el.iconDropZone.classList.add('border-sky-500', 'bg-sky-500/10');
+      });
+      el.iconDropZone.addEventListener('dragleave', function () {
+        el.iconDropZone.classList.remove('border-sky-500', 'bg-sky-500/10');
+      });
+      el.iconDropZone.addEventListener('drop', function (e) {
+        e.preventDefault();
+        el.iconDropZone.classList.remove('border-sky-500', 'bg-sky-500/10');
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+          loadIconFile(e.dataTransfer.files[0]);
+        }
+      });
+      el.iconFileInput.addEventListener('change', function (e) {
+        loadIconFile(e.target.files[0]);
+        e.target.value = '';
+      });
+      el.btnResetIcon.addEventListener('click', function (e) {
+        e.stopPropagation();
         state.customIconDataUrl = null;
+        state.customIconName = null;
+        state.customRawIcoBlob = null;
         el.cfgIconText.value = 'H5';
         el.cfgIconColor.value = '#0ea5e9';
         renderIcon();
+        showToast('Reset to generated monogram icon');
       });
 
       // Config & Engine Inputs
